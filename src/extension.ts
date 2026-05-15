@@ -4,6 +4,7 @@ import { invokeTarget, resolveTargetName, type RunMode } from "./run";
 import { TampCodeLensProvider } from "./codeLens";
 import { TampStatusBar } from "./statusBar";
 import { TampPlanView } from "./planView";
+import { TampHoverProvider } from "./hoverProvider";
 import { log } from "./output";
 
 /**
@@ -52,6 +53,10 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.languages.registerCodeLensProvider(
             { language: "csharp", scheme: "file" },
             lensProvider,
+        ),
+        vscode.languages.registerHoverProvider(
+            { language: "csharp", scheme: "file" },
+            new TampHoverProvider(),
         ),
         vscode.commands.registerCommand("tamp.refreshTargets", async () => {
             await provider.refresh();
