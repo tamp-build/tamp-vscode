@@ -5,6 +5,8 @@ import {
     type TargetEntry,
     type CatalogError,
 } from "./tampCli";
+import { log } from "./output";
+import type { CatalogState } from "./statusBar";
 
 /** In-memory per-session run state for each target. */
 export type RunState = "idle" | "running" | "success" | "failure";
@@ -19,6 +21,10 @@ export class TampTargetsProvider implements vscode.TreeDataProvider<TargetNode> 
     private readonly _onDidChange = new vscode.EventEmitter<TargetNode | undefined>();
     readonly onDidChangeTreeData = this._onDidChange.event;
 
+    private readonly _onDidChangeStatus = new vscode.EventEmitter<CatalogState>();
+    /** Emits whenever the catalog-load lifecycle moves through a state. */
+    readonly onDidChangeStatus = this._onDidChangeStatus.event;
+
     private _nodes: TargetNode[] = [];
     private _errorNode: TargetNode | null = null;
     private _tampRoot: string | null = null;
@@ -31,6 +37,9 @@ export class TampTargetsProvider implements vscode.TreeDataProvider<TargetNode> 
 
     /** Re-runs target discovery and fires a tree refresh. */
     async refresh(): Promise<void> {
+        this._onDidChangeStatus.fire({ kind: "loading" });
+        log.info("refreshing catalog…");
+
         const result = await loadCatalogForFirstTampWorkspace();
 
         this._nodes = [];
@@ -39,24 +48,50 @@ export class TampTargetsProvider implements vscode.TreeDataProvider<TargetNode> 
 
         switch (result.kind) {
             case "no-workspace":
+                log.info("no workspace folder open — hiding tree");
+                this._onDidChangeStatus.fire({ kind: "no-workspace" });
+                this._onDidChange.fire(undefined);
+                return;
+
             case "not-tamp-managed":
-                // viewsWelcome contributes the onboarding text for the empty case.
+                log.info(`workspace '${result.workspaceLabel}' has no build/Build.cs — hiding tree`);
+                this._onDidChangeStatus.fire({ kind: "not-tamp-managed" });
                 this._onDidChange.fire(undefined);
                 return;
 
             case "loaded": {
                 this._tampRoot = result.tampRoot;
                 if (isCatalogError(result.catalog)) {
-                    this._errorNode = TargetNode.forError(result.catalog);
+                    const err = result.catalog;
+                    this._errorNode = TargetNode.forError(err);
+                    log.error(`catalog load failed: ${err.kind}`);
+                    if (err.kind === "exit-nonzero") {
+                        log.block("stderr", err.stderr);
+                        log.info(`hint: ${err.hint}`);
+                    } else if (err.kind === "spawn-failed") {
+                        log.info(`hint: ${err.hint}`);
+                    } else if (err.kind === "cli-too-old") {
+                        log.info(`hint: ${err.hint}`);
+                        log.block("stdout preview", err.rawStdoutPreview);
+                    } else {
+                        log.info(`parse error: ${err.message}`);
+                        log.block("stderr", err.stderr);
+                    }
+                    this._onDidChangeStatus.fire({ kind: "error", summary: summarizeError(err) });
                     this._onDidChange.fire(undefined);
                     return;
                 }
                 const topLevel = result.catalog.targets.filter(t => t.top_level);
-                // Stable alphabetical order (CLI already orders; defense in depth).
                 topLevel.sort((a, b) => a.name.localeCompare(b.name));
                 this._nodes = topLevel.map(t =>
                     TargetNode.forTarget(t, this._runStates.get(t.name) ?? "idle"),
                 );
+                log.info(`catalog loaded — ${topLevel.length} top-level target${topLevel.length === 1 ? "" : "s"} (tamp ${result.catalog.tamp_version})`);
+                this._onDidChangeStatus.fire({
+                    kind: "ready",
+                    targetCount: topLevel.length,
+                    tampVersion: result.catalog.tamp_version,
+                });
                 this._onDidChange.fire(undefined);
                 return;
             }
@@ -157,6 +192,15 @@ function stateIcon(state: RunState): vscode.ThemeIcon {
         case "idle":
         default:
             return new vscode.ThemeIcon("symbol-method");
+    }
+}
+
+function summarizeError(err: CatalogError): string {
+    switch (err.kind) {
+        case "spawn-failed":   return `dotnet not on PATH`;
+        case "exit-nonzero":   return `tamp --list exited ${err.code}`;
+        case "cli-too-old":    return `dotnet-tamp too old for --format=json`;
+        case "parse-failed":   return `couldn't parse tamp --list output`;
     }
 }
 

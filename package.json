@@ -81,6 +81,12 @@
         "title": "View Target Plan",
         "category": "Tamp",
         "icon": "$(list-tree)"
+      },
+      {
+        "command": "tamp.showOutput",
+        "title": "Show Output Channel",
+        "category": "Tamp",
+        "icon": "$(output)"
       }
     ],
     "menus": {
