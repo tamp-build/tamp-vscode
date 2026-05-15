@@ -1,0 +1,121 @@
+{
+  "name": "tamp-vscode",
+  "displayName": "Tamp",
+  "description": "Discover, inspect, and run targets from your Tamp build script directly from the VS Code activity bar.",
+  "version": "0.1.0",
+  "publisher": "tamp-build",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tamp-build/tamp-vscode.git"
+  },
+  "homepage": "https://github.com/tamp-build/tamp",
+  "bugs": {
+    "url": "https://github.com/tamp-build/tamp/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "tamp",
+    "build",
+    "dotnet",
+    "target",
+    "nuke"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:build/Build.cs",
+    "workspaceContains:.config/dotnet-tools.json"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "tamp",
+          "title": "Tamp",
+          "icon": "media/tamping-tool.svg"
+        }
+      ]
+    },
+    "views": {
+      "tamp": [
+        {
+          "id": "tamp.targets",
+          "name": "Targets",
+          "icon": "media/tamping-tool.svg",
+          "contextualTitle": "Tamp"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "tamp.targets",
+        "contents": "No Tamp build script detected in this workspace.\n\nA workspace is considered Tamp-managed when it contains either `build/Build.cs` or a `.config/dotnet-tools.json` that references `dotnet-tamp`.\n\n[Open Tamp documentation](https://github.com/tamp-build/tamp/wiki/Getting-Started)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "tamp.refreshTargets",
+        "title": "Refresh Targets",
+        "category": "Tamp",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "tamp.runTarget",
+        "title": "Run Target",
+        "category": "Tamp",
+        "icon": "$(play)"
+      },
+      {
+        "command": "tamp.dryRunTarget",
+        "title": "Dry Run Target",
+        "category": "Tamp",
+        "icon": "$(debug-alt)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "tamp.refreshTargets",
+          "when": "view == tamp.targets",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "tamp.runTarget",
+          "when": "view == tamp.targets && viewItem == tampTarget",
+          "group": "inline@1"
+        },
+        {
+          "command": "tamp.dryRunTarget",
+          "when": "view == tamp.targets && viewItem == tampTarget",
+          "group": "inline@2"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --platform=node --target=node18 --external:vscode --format=cjs",
+    "watch": "npm run build -- --sourcemap --watch",
+    "lint": "eslint src --ext ts",
+    "typecheck": "tsc --noEmit",
+    "package": "vsce package --no-dependencies -o tamp-vscode.vsix",
+    "publish": "vsce publish --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "@vscode/vsce": "^2.32.0",
+    "esbuild": "^0.23.0",
+    "eslint": "^8.57.0",
+    "typescript": "^5.4.0"
+  }
+}

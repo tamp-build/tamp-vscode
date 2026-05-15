@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Tamp activity-bar icon — a stylized tamping tool: heavy flat-bottomed head
+    on a vertical handle, capped with a grip. Single-color so VS Code can
+    re-tint per the active theme.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+    <!-- grip cap at the top of the handle -->
+    <rect x="8" y="2" width="8" height="2.5" rx="1.25"/>
+    <!-- handle -->
+    <rect x="11" y="4.5" width="2" height="12"/>
+    <!-- head (heavier than the handle so the "tamping" silhouette reads at small sizes) -->
+    <rect x="4" y="16.5" width="16" height="5" rx="0.75"/>
+</svg>

@@ -1,0 +1,17 @@
+# node + npm
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# build outputs
+dist/
+out/
+*.vsix
+
+# tooling caches
+.vscode-test/
+.eslintcache
+
+# editor / OS
+.DS_Store
+Thumbs.db
