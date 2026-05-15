@@ -19,6 +19,7 @@ export async function invokeTarget(
     targetName: string,
     mode: RunMode,
     history?: RunHistory,
+    paramArgs?: string[],
 ): Promise<void> {
     const tampRoot = provider.tampRoot;
     if (!tampRoot) {
@@ -30,6 +31,7 @@ export async function invokeTarget(
 
     const args = ["tamp", targetName];
     if (mode === "dry-run") args.push("--dry-run");
+    if (paramArgs && paramArgs.length > 0) args.push(...paramArgs);
 
     const taskLabel = mode === "dry-run"
         ? `Tamp: ${targetName} (dry-run)`

@@ -6,6 +6,8 @@ import { TampStatusBar } from "./statusBar";
 import { TampPlanView } from "./planView";
 import { TampHoverProvider } from "./hoverProvider";
 import { RunHistory, type HistoryEntry } from "./runHistory";
+import { promptForParameters, paramsToArgs } from "./paramForm";
+import { loadCatalogForFirstTampWorkspace, isCatalogError } from "./tampCli";
 import { log } from "./output";
 
 /**
@@ -65,6 +67,25 @@ export function activate(context: vscode.ExtensionContext): void {
             lensProvider.fire();
         }),
         vscode.commands.registerCommand("tamp.showOutput", () => log.show(true)),
+        vscode.commands.registerCommand("tamp.runTargetWithParams", async (arg: unknown) => {
+            const name = await resolveTargetName(provider, arg, "run with parameters");
+            if (!name) return;
+
+            // Reload the catalog so the parameter list is current (the
+            // user may have edited Build.cs since the last refresh).
+            const result = await loadCatalogForFirstTampWorkspace();
+            if (result.kind !== "loaded" || isCatalogError(result.catalog)) {
+                await vscode.window.showWarningMessage(
+                    "Tamp: catalog isn't loaded — check the Tamp output channel.",
+                );
+                return;
+            }
+            const values = await promptForParameters(context, name, result.catalog.parameters);
+            if (!values) return;   // user cancelled
+            const paramArgs = paramsToArgs(values);
+            log.info(`invoke run+params → ${name} ${paramArgs.join(" ")}`);
+            await invokeTarget(provider, name, "run", history, paramArgs);
+        }),
         vscode.commands.registerCommand("tamp.showRunHistory", async () => {
             const entries = await history.list();
             if (entries.length === 0) {

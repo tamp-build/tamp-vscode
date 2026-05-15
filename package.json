@@ -93,6 +93,12 @@
         "title": "Show Run History",
         "category": "Tamp",
         "icon": "$(history)"
+      },
+      {
+        "command": "tamp.runTargetWithParams",
+        "title": "Run Target with Parameters…",
+        "category": "Tamp",
+        "icon": "$(settings-gear)"
       }
     ],
     "menus": {
@@ -118,6 +124,11 @@
           "command": "tamp.viewPlan",
           "when": "view == tamp.targets && viewItem == tampTarget",
           "group": "inline@3"
+        },
+        {
+          "command": "tamp.runTargetWithParams",
+          "when": "view == tamp.targets && viewItem == tampTarget",
+          "group": "1_run@1"
         }
       ]
     }
