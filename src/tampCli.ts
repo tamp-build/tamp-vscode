@@ -125,8 +125,10 @@ export async function loadCatalog(tampRoot: string): Promise<TargetCatalog | Cat
                 resolve({
                     kind: "cli-too-old",
                     hint:
-                        "Your installed `dotnet-tamp` is too old to support `--format=json` (TAM-139, shipped in 1.4.0). " +
-                        "Update with: `dotnet tool update -g dotnet-tamp`.",
+                        "This workspace's build project pins a Tamp.Core older than 1.9.0 — the version that introduced " +
+                        "`--format=json` (TAM-139). Two paths: (1) bump `<PackageVersion Include=\"Tamp.Core\" ...>` in " +
+                        "this repo's `Directory.Packages.props` to >= 1.9.0, or (2) update your global tool with " +
+                        "`dotnet tool update -g dotnet-tamp` if it's the one that's stale.",
                     rawStdoutPreview: looksLikeTextListing
                         ? stdout.split("\n").slice(0, 3).join("\n")
                         : stdout.slice(0, 200),
