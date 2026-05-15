@@ -24,8 +24,16 @@
     "build",
     "dotnet",
     "target",
-    "nuke"
+    "nuke",
+    "build-script",
+    "ci"
   ],
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#1e293b",
+    "theme": "dark"
+  },
+  "qna": "marketplace",
   "main": "./dist/extension.js",
   "activationEvents": [
     "workspaceContains:build/Build.cs",

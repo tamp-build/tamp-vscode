@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Marketplace icon (TAM-150). 128x128, full-color so it pops on the
+    VS Code Marketplace listing card. The activity-bar SVG stays
+    monochrome (theme-aware); this one is brand-colored.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+    <!-- background -->
+    <rect width="128" height="128" rx="20" fill="#1e293b"/>
+
+    <!-- subtle inner gradient for depth -->
+    <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#334155" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+        </linearGradient>
+    </defs>
+    <rect width="128" height="128" rx="20" fill="url(#g)"/>
+
+    <!-- tamping tool — proportionally larger than the 24x24 nav icon -->
+    <g fill="#f8fafc">
+        <!-- grip cap -->
+        <rect x="46" y="18"  width="36" height="11" rx="5.5"/>
+        <!-- handle -->
+        <rect x="60" y="30"  width="8"  height="56"/>
+        <!-- head -->
+        <rect x="20" y="86"  width="88" height="24" rx="3"/>
+    </g>
+</svg>

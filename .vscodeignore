@@ -10,3 +10,4 @@ node_modules/**
 .vscodeignore
 .vscode-test/**
 *.vsix
+media/icon-source.svg

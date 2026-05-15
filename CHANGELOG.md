@@ -7,11 +7,27 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added (TAM-141 skeleton)
+## [0.1.0] - 2026-05-15
 
-- Extension scaffold: `package.json` manifest, TypeScript entry point, esbuild bundle, F5-able Extension Development Host launch config.
-- **Tamp** activity-bar entry with a monochrome tamping-tool SVG icon that respects the active theme.
-- Placeholder **Targets** view rendering a single skeleton node; real target discovery lands in TAM-143.
-- Command stubs: `Tamp: Refresh Targets`, `Tamp: Run Target`, `Tamp: Dry Run Target` — each currently shows a "not yet implemented" toast and points at the follow-up ticket.
-- Activation gated on `workspaceContains:build/Build.cs` or `workspaceContains:.config/dotnet-tools.json` so the extension stays dormant in unrelated workspaces.
-- CI workflow: lint + type-check + build + produce `.vsix` artifact on every PR / `main` push.
+First public release. Covers the full TAM-138 epic (TAM-141 through TAM-150).
+
+### Added
+
+- **Activity-bar entry** with a monochrome tamping-tool icon that respects the active theme.
+- **Targets tree** populated live from `dotnet tamp --list --format=json`. Per-target run state (idle → spinner → ✔ / ✘) reflects in the icon. Hover surfaces description, deps, phase, capability tags. (TAM-141, TAM-142, TAM-143)
+- **Run / Dry Run / View Plan** invocations via the tree right-click menu, inline CodeLenses above every `Target Foo => _ => _.…` declaration, or the command palette. Output streams to the integrated terminal via the VS Code Task API. (TAM-144)
+- **Plan-preview webview side panel** computed client-side from the catalog dependency graph — no second CLI call, instant render. Reuses one panel across invocations. (TAM-148)
+- **Dedicated Tamp output channel** for catalog-load lifecycle, CLI stderr blocks, and command-dispatch trace. (TAM-145)
+- **Status-bar item** that mirrors the catalog state (`Tamp: N targets`, `loading`, red `error`). Clicking opens the output channel. (TAM-145)
+- **Hover popups** on target names (description + deps + run/dry-run/plan links + wiki link) and Tamp wrapper namespaces (`DotNet`, `Yarn`, `Docker`, `Vite`, `Playwright`, `Turbo`, `TruffleHog`, `CodeQL`, `GraphQLCodegen`, `Grype`, `Syft`, `Sonar` → matching per-tool wiki page). (TAM-149)
+- **Run history** persisted per-workspace to `.vscode/tamp-history.json` (capped at 50 entries). First write in a git-tracked workspace triggers a one-shot prompt to add the file to `.gitignore`. `Tamp: Show Run History` quick-pick re-runs past invocations. (TAM-147)
+- **Run with Parameters…** walks every `[Parameter]` field — QuickPick for bools, InputBox with the previous value (or declared default) for everything else. Last-submitted values are remembered per `(workspace, target)`. (TAM-146)
+- **Friendly "dotnet-tamp is too old" diagnostic** when the workspace's Tamp version predates `--format=json` (TAM-139, shipped in 1.9.0). Surfaces the actionable update hint inline.
+- **Marketplace icon, gallery banner, and listing copy.** (TAM-150)
+- **CI + Release workflows.** Tag-driven `vsce publish` gated on CI being green on the same commit; releases ship the `.vsix` as a GitHub-release asset with auto-generated notes.
+
+### Requires
+
+- VS Code `≥ 1.85.0`
+- `dotnet-tamp` global tool `≥ 1.9.0`
+- The workspace's `Tamp.Core` pin `≥ 1.9.0`
