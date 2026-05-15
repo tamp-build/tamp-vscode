@@ -1,18 +1,18 @@
 import * as vscode from "vscode";
 import type { TampTargetsProvider } from "./targetsProvider";
 
+export type RunMode = "run" | "dry-run" | "plan";
+
 /**
- * Spawn `dotnet tamp <Target>` (or `<Target> --dry-run`) via the VS Code
- * Task API so output streams to the integrated terminal and the user's
- * existing terminal-clear / scroll / search habits keep working.
- *
- * Updates the targets provider's per-target run state as the task starts
- * and ends, so the tree icon transitions: idle → running → success/failure.
+ * Spawn `dotnet tamp <Target>` (with the right flag for `dry-run` or
+ * `plan`) via the VS Code Task API. Output streams to the integrated
+ * terminal; per-target run state on the tree provider transitions
+ * idle → running → success/failure as the task settles.
  */
-export async function runTarget(
+export async function invokeTarget(
     provider: TampTargetsProvider,
     targetName: string,
-    options: { dryRun: boolean },
+    mode: RunMode,
 ): Promise<void> {
     const tampRoot = provider.tampRoot;
     if (!tampRoot) {
@@ -23,14 +23,18 @@ export async function runTarget(
     }
 
     const args = ["tamp", targetName];
-    if (options.dryRun) args.push("--dry-run");
+    if (mode === "dry-run") args.push("--dry-run");
+    if (mode === "plan") args.push("--plan");
 
-    const taskName = options.dryRun ? `Tamp: ${targetName} (dry-run)` : `Tamp: ${targetName}`;
+    const taskLabel =
+        mode === "dry-run" ? `Tamp: ${targetName} (dry-run)`
+        : mode === "plan" ? `Tamp: ${targetName} (plan)`
+        : `Tamp: ${targetName}`;
 
     const task = new vscode.Task(
-        { type: "tamp", target: targetName, dryRun: options.dryRun },
+        { type: "tamp", target: targetName, mode },
         vscode.TaskScope.Workspace,
-        taskName,
+        taskLabel,
         "tamp",
         new vscode.ShellExecution("dotnet", args, { cwd: tampRoot }),
     );
@@ -44,16 +48,48 @@ export async function runTarget(
     };
     task.problemMatchers = [];
 
-    provider.setRunState(targetName, "running");
+    // Only the actual-execute path moves the tree icon. dry-run and plan
+    // are read-only and shouldn't paint the target green/red.
+    if (mode === "run") provider.setRunState(targetName, "running");
 
-    // Wire one-shot listeners so the in-memory state lands when the task
-    // settles. We dispose them once the matching task completes so a long-
-    // running session doesn't leak handlers.
     const execution = await vscode.tasks.executeTask(task);
 
     const endListener = vscode.tasks.onDidEndTaskProcess(e => {
         if (e.execution !== execution) return;
-        provider.setRunState(targetName, e.exitCode === 0 ? "success" : "failure");
+        if (mode === "run") {
+            provider.setRunState(targetName, e.exitCode === 0 ? "success" : "failure");
+        }
         endListener.dispose();
     });
+}
+
+/**
+ * Resolve the target name from a polymorphic command argument. Tree-view
+ * invocations pass a node with a `targetName` field; CodeLens invocations
+ * pass the bare string. Command palette invocations pass nothing — in
+ * that case we prompt the user with a quick-pick.
+ */
+export async function resolveTargetName(
+    _provider: TampTargetsProvider,
+    arg: unknown,
+    verb: string,
+): Promise<string | null> {
+    if (typeof arg === "string") return arg;
+    if (arg && typeof arg === "object" && "targetName" in arg && typeof (arg as { targetName: unknown }).targetName === "string") {
+        const name = (arg as { targetName: string }).targetName;
+        const kind = "kind" in arg ? (arg as { kind: unknown }).kind : undefined;
+        if (kind === "error") {
+            await vscode.window.showWarningMessage(`Tamp: cannot ${verb} the catalog-error placeholder.`);
+            return null;
+        }
+        return name;
+    }
+
+    // Bare command-palette invocation — prompt the user.
+    const picked = await vscode.window.showInputBox({
+        prompt: `Tamp: target to ${verb}`,
+        placeHolder: "e.g. Compile",
+        validateInput: v => (v?.trim() ? null : "target name is required"),
+    });
+    return picked?.trim() || null;
 }

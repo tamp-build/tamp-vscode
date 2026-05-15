@@ -75,6 +75,12 @@
         "title": "Dry Run Target",
         "category": "Tamp",
         "icon": "$(debug-alt)"
+      },
+      {
+        "command": "tamp.viewPlan",
+        "title": "View Target Plan",
+        "category": "Tamp",
+        "icon": "$(list-tree)"
       }
     ],
     "menus": {
@@ -95,6 +101,11 @@
           "command": "tamp.dryRunTarget",
           "when": "view == tamp.targets && viewItem == tampTarget",
           "group": "inline@2"
+        },
+        {
+          "command": "tamp.viewPlan",
+          "when": "view == tamp.targets && viewItem == tampTarget",
+          "group": "inline@3"
         }
       ]
     }
