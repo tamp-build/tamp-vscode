@@ -118,10 +118,18 @@ export async function loadCatalog(tampRoot: string): Promise<TargetCatalog | Cat
             const lastBrace = stdout.lastIndexOf("\n{");
             const jsonStart = lastBrace >= 0 ? lastBrace + 1 : stdout.indexOf("{");
             if (jsonStart < 0) {
+                // dotnet-tamp < 1.4.0 silently ignored unknown `--format` flags
+                // and printed the text listing. Detect that shape so adopters
+                // see an actionable hint rather than a generic parse error.
+                const looksLikeTextListing = /^[A-Z][A-Za-z0-9_]*(\s+—\s+.*)?$/m.test(stdout);
                 resolve({
-                    kind: "parse-failed",
-                    message: "no JSON object found in `tamp --list --format=json` stdout",
-                    stderr: stderr.trim(),
+                    kind: "cli-too-old",
+                    hint:
+                        "Your installed `dotnet-tamp` is too old to support `--format=json` (TAM-139, shipped in 1.4.0). " +
+                        "Update with: `dotnet tool update -g dotnet-tamp`.",
+                    rawStdoutPreview: looksLikeTextListing
+                        ? stdout.split("\n").slice(0, 3).join("\n")
+                        : stdout.slice(0, 200),
                 });
                 return;
             }
@@ -142,7 +150,8 @@ export async function loadCatalog(tampRoot: string): Promise<TargetCatalog | Cat
 export type CatalogError =
     | { kind: "spawn-failed"; message: string; hint: string }
     | { kind: "exit-nonzero"; code: number; stderr: string; hint: string }
-    | { kind: "parse-failed"; message: string; stderr: string };
+    | { kind: "parse-failed"; message: string; stderr: string }
+    | { kind: "cli-too-old"; hint: string; rawStdoutPreview: string };
 
 export function isCatalogError(value: TargetCatalog | CatalogError): value is CatalogError {
     return "kind" in value;

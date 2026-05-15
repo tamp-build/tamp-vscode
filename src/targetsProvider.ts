@@ -116,11 +116,18 @@ export class TargetNode {
                     ? `Couldn't spawn dotnet — ${err.message}`
                     : err.kind === "exit-nonzero"
                     ? `tamp --list exited ${err.code}`
+                    : err.kind === "cli-too-old"
+                    ? "dotnet-tamp is too old"
                     : `Couldn't parse tamp --list output`;
             const item = new vscode.TreeItem(summary, vscode.TreeItemCollapsibleState.None);
             item.contextValue = "tampCatalogError";
             item.iconPath = new vscode.ThemeIcon("error", new vscode.ThemeColor("errorForeground"));
-            const hint = "hint" in err ? err.hint : ("stderr" in err ? err.stderr : "");
+            const hint =
+                err.kind === "cli-too-old" || err.kind === "spawn-failed" || err.kind === "exit-nonzero"
+                    ? err.hint
+                    : err.kind === "parse-failed"
+                    ? err.stderr
+                    : "";
             item.tooltip = new vscode.MarkdownString(
                 `**${summary}**\n\n` + (hint ? "```\n" + hint + "\n```\n" : ""),
             );
