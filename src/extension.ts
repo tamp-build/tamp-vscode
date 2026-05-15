@@ -3,6 +3,7 @@ import { TampTargetsProvider } from "./targetsProvider";
 import { invokeTarget, resolveTargetName, type RunMode } from "./run";
 import { TampCodeLensProvider } from "./codeLens";
 import { TampStatusBar } from "./statusBar";
+import { TampPlanView } from "./planView";
 import { log } from "./output";
 
 /**
@@ -10,12 +11,13 @@ import { log } from "./output";
  * `activationEvents` in package.json — `workspaceContains:build/Build.cs`
  * or `workspaceContains:.config/dotnet-tools.json`).
  *
- * Today (TAM-141 + TAM-143 + TAM-144 + TAM-145):
- *  - Activity-bar entry + `Tamp ▸ Targets` tree powered by `tamp --list --format=json`.
- *  - Run / Dry Run / View Plan from the tree, the CodeLenses, or the command palette.
+ * Today (TAM-141 + TAM-143 + TAM-144 + TAM-145 + TAM-148):
+ *  - Activity-bar entry + `Tamp ▸ Targets` tree from `tamp --list --format=json`.
+ *  - Run / Dry Run from tree, CodeLenses, or command palette → integrated terminal.
+ *  - View Plan opens a webview side panel with the dep-first ordered target list,
+ *    computed client-side from the catalog graph (no second CLI call).
  *  - Inline CodeLenses above every `Target Foo => _ => _.…` declaration.
- *  - Dedicated **Tamp** output channel for catalog-load / invocation diagnostics.
- *  - Status-bar item that mirrors the catalog state (loading / target count / error).
+ *  - Dedicated **Tamp** output channel + status-bar item.
  */
 export function activate(context: vscode.ExtensionContext): void {
     log.info("activating tamp-vscode");
@@ -23,18 +25,18 @@ export function activate(context: vscode.ExtensionContext): void {
     const provider = new TampTargetsProvider();
     const lensProvider = new TampCodeLensProvider();
     const statusBar = new TampStatusBar();
+    const planView = new TampPlanView(context.extensionUri);
 
     const treeView = vscode.window.createTreeView("tamp.targets", {
         treeDataProvider: provider,
         showCollapseAll: false,
     });
 
-    const runCommand = (mode: RunMode, verb: string) =>
+    const executeCommand = (mode: RunMode) =>
         vscode.commands.registerCommand(
-            mode === "run" ? "tamp.runTarget"
-            : mode === "dry-run" ? "tamp.dryRunTarget"
-            : "tamp.viewPlan",
+            mode === "run" ? "tamp.runTarget" : "tamp.dryRunTarget",
             async (arg: unknown) => {
+                const verb = mode === "run" ? "run" : "dry-run";
                 const name = await resolveTargetName(provider, arg, verb);
                 if (!name) return;
                 log.info(`invoke ${mode} → ${name}`);
@@ -45,6 +47,7 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         treeView,
         statusBar,
+        planView,
         provider.onDidChangeStatus(state => statusBar.set(state)),
         vscode.languages.registerCodeLensProvider(
             { language: "csharp", scheme: "file" },
@@ -52,14 +55,17 @@ export function activate(context: vscode.ExtensionContext): void {
         ),
         vscode.commands.registerCommand("tamp.refreshTargets", async () => {
             await provider.refresh();
-            // Re-emit lenses too — target shape may have changed if the
-            // user just edited Build.cs.
             lensProvider.fire();
         }),
         vscode.commands.registerCommand("tamp.showOutput", () => log.show(true)),
-        runCommand("run", "run"),
-        runCommand("dry-run", "dry-run"),
-        runCommand("plan", "view the plan for"),
+        vscode.commands.registerCommand("tamp.viewPlan", async (arg: unknown) => {
+            const name = await resolveTargetName(provider, arg, "view the plan for");
+            if (!name) return;
+            log.info(`view plan → ${name}`);
+            await planView.show(name);
+        }),
+        executeCommand("run"),
+        executeCommand("dry-run"),
         // Refresh on workspace-folder change (multi-root add/remove).
         vscode.workspace.onDidChangeWorkspaceFolders(() => provider.refresh()),
         // Output channel is the longest-lived resource — dispose it last.
@@ -70,6 +76,6 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {
-    // VS Code disposes the tree view, lens provider, status bar, and
-    // command registrations via the subscriptions list.
+    // VS Code disposes the tree view, lens provider, status bar, plan
+    // view, and command registrations via the subscriptions list.
 }

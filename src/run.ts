@@ -1,13 +1,17 @@
 import * as vscode from "vscode";
 import type { TampTargetsProvider } from "./targetsProvider";
 
-export type RunMode = "run" | "dry-run" | "plan";
+export type RunMode = "run" | "dry-run";
 
 /**
- * Spawn `dotnet tamp <Target>` (with the right flag for `dry-run` or
- * `plan`) via the VS Code Task API. Output streams to the integrated
- * terminal; per-target run state on the tree provider transitions
- * idle → running → success/failure as the task settles.
+ * Spawn `dotnet tamp <Target>` (optionally with `--dry-run`) via the
+ * VS Code Task API. Output streams to the integrated terminal;
+ * per-target run state on the tree provider transitions idle →
+ * running → success/failure as the task settles.
+ *
+ * The plan-preview mode lives in <see cref="planView.ts" /> as a
+ * webview — see TAM-148. The terminal-streaming surface here is for
+ * modes that actually execute (or pretend to execute) commands.
  */
 export async function invokeTarget(
     provider: TampTargetsProvider,
@@ -24,11 +28,9 @@ export async function invokeTarget(
 
     const args = ["tamp", targetName];
     if (mode === "dry-run") args.push("--dry-run");
-    if (mode === "plan") args.push("--plan");
 
-    const taskLabel =
-        mode === "dry-run" ? `Tamp: ${targetName} (dry-run)`
-        : mode === "plan" ? `Tamp: ${targetName} (plan)`
+    const taskLabel = mode === "dry-run"
+        ? `Tamp: ${targetName} (dry-run)`
         : `Tamp: ${targetName}`;
 
     const task = new vscode.Task(
@@ -48,8 +50,8 @@ export async function invokeTarget(
     };
     task.problemMatchers = [];
 
-    // Only the actual-execute path moves the tree icon. dry-run and plan
-    // are read-only and shouldn't paint the target green/red.
+    // Only the actual-execute path moves the tree icon. dry-run is
+    // read-only and shouldn't paint the target green/red.
     if (mode === "run") provider.setRunState(targetName, "running");
 
     const execution = await vscode.tasks.executeTask(task);
