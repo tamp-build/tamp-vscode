@@ -5,6 +5,7 @@ import { TampCodeLensProvider } from "./codeLens";
 import { TampStatusBar } from "./statusBar";
 import { TampPlanView } from "./planView";
 import { TampHoverProvider } from "./hoverProvider";
+import { RunHistory, type HistoryEntry } from "./runHistory";
 import { log } from "./output";
 
 /**
@@ -27,6 +28,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const lensProvider = new TampCodeLensProvider();
     const statusBar = new TampStatusBar();
     const planView = new TampPlanView(context.extensionUri);
+    const history = new RunHistory(context);
 
     const treeView = vscode.window.createTreeView("tamp.targets", {
         treeDataProvider: provider,
@@ -41,7 +43,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 const name = await resolveTargetName(provider, arg, verb);
                 if (!name) return;
                 log.info(`invoke ${mode} → ${name}`);
-                await invokeTarget(provider, name, mode);
+                await invokeTarget(provider, name, mode, history);
             },
         );
 
@@ -63,6 +65,22 @@ export function activate(context: vscode.ExtensionContext): void {
             lensProvider.fire();
         }),
         vscode.commands.registerCommand("tamp.showOutput", () => log.show(true)),
+        vscode.commands.registerCommand("tamp.showRunHistory", async () => {
+            const entries = await history.list();
+            if (entries.length === 0) {
+                await vscode.window.showInformationMessage(
+                    "Tamp: no run history yet — run a target first.",
+                );
+                return;
+            }
+            const picked = await vscode.window.showQuickPick(
+                entries.map(e => historyToQuickPick(e)),
+                { placeHolder: "Re-run a recent Tamp invocation", matchOnDescription: true },
+            );
+            if (!picked) return;
+            log.info(`re-run from history: ${picked.entry.mode} ${picked.entry.target}`);
+            await invokeTarget(provider, picked.entry.target, picked.entry.mode, history);
+        }),
         vscode.commands.registerCommand("tamp.viewPlan", async (arg: unknown) => {
             const name = await resolveTargetName(provider, arg, "view the plan for");
             if (!name) return;
@@ -83,4 +101,29 @@ export function activate(context: vscode.ExtensionContext): void {
 export function deactivate(): void {
     // VS Code disposes the tree view, lens provider, status bar, plan
     // view, and command registrations via the subscriptions list.
+}
+
+/** Format a history entry for the run-history quick-pick. */
+function historyToQuickPick(entry: HistoryEntry): vscode.QuickPickItem & { entry: HistoryEntry } {
+    const when = new Date(entry.timestamp_ms);
+    const ago = humanizeAgo(Date.now() - entry.timestamp_ms);
+    const outcome = entry.exit_code === 0 ? "$(pass)" : "$(error)";
+    const modeBadge = entry.mode === "dry-run" ? " (dry-run)" : "";
+    return {
+        label: `${outcome} ${entry.target}${modeBadge}`,
+        description: `${(entry.duration_ms / 1000).toFixed(1)}s · ${ago}`,
+        detail: when.toLocaleString(),
+        entry,
+    };
+}
+
+function humanizeAgo(ms: number): string {
+    const s = Math.round(ms / 1000);
+    if (s < 60) return `${s}s ago`;
+    const m = Math.round(s / 60);
+    if (m < 60) return `${m}m ago`;
+    const h = Math.round(m / 60);
+    if (h < 48) return `${h}h ago`;
+    const d = Math.round(h / 24);
+    return `${d}d ago`;
 }

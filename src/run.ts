@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import type { TampTargetsProvider } from "./targetsProvider";
+import type { RunHistory } from "./runHistory";
 
 export type RunMode = "run" | "dry-run";
 
@@ -17,6 +18,7 @@ export async function invokeTarget(
     provider: TampTargetsProvider,
     targetName: string,
     mode: RunMode,
+    history?: RunHistory,
 ): Promise<void> {
     const tampRoot = provider.tampRoot;
     if (!tampRoot) {
@@ -54,12 +56,23 @@ export async function invokeTarget(
     // read-only and shouldn't paint the target green/red.
     if (mode === "run") provider.setRunState(targetName, "running");
 
+    const startMs = Date.now();
     const execution = await vscode.tasks.executeTask(task);
 
     const endListener = vscode.tasks.onDidEndTaskProcess(e => {
         if (e.execution !== execution) return;
         if (mode === "run") {
             provider.setRunState(targetName, e.exitCode === 0 ? "success" : "failure");
+        }
+        if (history) {
+            void history.record({
+                target: targetName,
+                mode,
+                timestamp_ms: startMs,
+                duration_ms: Date.now() - startMs,
+                exit_code: e.exitCode ?? -1,
+                tamp_version: null,   // populated in a follow-up once the provider exposes it
+            });
         }
         endListener.dispose();
     });

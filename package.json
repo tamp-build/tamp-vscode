@@ -87,6 +87,12 @@
         "title": "Show Output Channel",
         "category": "Tamp",
         "icon": "$(output)"
+      },
+      {
+        "command": "tamp.showRunHistory",
+        "title": "Show Run History",
+        "category": "Tamp",
+        "icon": "$(history)"
       }
     ],
     "menus": {
