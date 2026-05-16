@@ -1,13 +1,14 @@
 name: Release
 
-# Tag-driven Marketplace publish. On `v*` tag:
+# Tag-driven release. On `v*` tag:
 #   * builds + packages the .vsix exactly like CI
 #   * waits for the CI run on the same SHA to be green (refuses release otherwise)
-#   * publishes to the VS Code Marketplace via `vsce publish` using VSCE_PAT
-#   * attaches the .vsix to the GitHub release with auto-generated notes
+#   * attaches the .vsix to a GitHub release with auto-generated notes
 #
-# The Marketplace PAT lives in the repo secret VSCE_PAT (Azure DevOps PAT
-# scoped to "Marketplace > Manage" for the tamp-build publisher).
+# Marketplace publish is deliberately NOT wired — install path is
+# "download the .vsix from GitHub Releases, sideload via VS Code". A
+# future ticket will add `vsce publish` once we've had more soak time
+# with the extension in real adopter workspaces.
 
 on:
   push:
@@ -25,7 +26,7 @@ permissions:
 
 jobs:
   publish:
-    name: package + publish to Marketplace
+    name: package + attach to GitHub release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -87,13 +88,7 @@ jobs:
       - name: Package .vsix
         run: npm run package
 
-      - name: Publish to Marketplace
-        if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npm run publish
-
-      - name: Create GitHub release
+      - name: Create GitHub release with .vsix attached
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -102,9 +97,10 @@ jobs:
             tamp-vscode.vsix \
             --title "Tamp for VS Code ${{ steps.version.outputs.version }}" \
             --generate-notes
+          echo "::notice::Adopters install via: code --install-extension tamp-vscode.vsix"
 
       - name: Dry-run summary
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
         run: |
-          echo "DRY RUN — packaged tamp-vscode.vsix locally; NOT published."
+          echo "DRY RUN — packaged tamp-vscode.vsix locally; NOT attached to a release."
           ls -lh tamp-vscode.vsix

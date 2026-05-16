@@ -18,6 +18,21 @@
 - **Run history** persisted per workspace under `.vscode/tamp-history.json` (with a one-shot prompt to add it to `.gitignore`). Re-run any past invocation from a quick-pick.
 - **Run with Parameters…** — walk through every `[Parameter]` field via QuickPick / InputBox. Last-submitted values per-target are remembered.
 
+## Install
+
+Tamp for VS Code is **not** on the VS Code Marketplace today — it ships as a `.vsix` attachment on each [GitHub release](https://github.com/tamp-build/tamp-vscode/releases). Sideload it once and VS Code will keep the extension active across restarts:
+
+```bash
+# 1. Download the latest .vsix from
+#    https://github.com/tamp-build/tamp-vscode/releases/latest
+# 2. Install via the CLI:
+code --install-extension tamp-vscode.vsix
+
+# (or from inside VS Code: Command Palette → "Extensions: Install from VSIX…")
+```
+
+Updating to a new release means downloading the new `.vsix` and re-running the install command — VS Code doesn't auto-update sideloaded extensions. A future ticket will promote the extension to the Marketplace once it has more soak time.
+
 ## Quick start
 
 1. Make sure you have a recent `dotnet-tamp` global tool:

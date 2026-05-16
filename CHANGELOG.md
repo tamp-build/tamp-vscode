@@ -23,8 +23,8 @@ First public release. Covers the full TAM-138 epic (TAM-141 through TAM-150).
 - **Run history** persisted per-workspace to `.vscode/tamp-history.json` (capped at 50 entries). First write in a git-tracked workspace triggers a one-shot prompt to add the file to `.gitignore`. `Tamp: Show Run History` quick-pick re-runs past invocations. (TAM-147)
 - **Run with Parameters…** walks every `[Parameter]` field — QuickPick for bools, InputBox with the previous value (or declared default) for everything else. Last-submitted values are remembered per `(workspace, target)`. (TAM-146)
 - **Friendly "dotnet-tamp is too old" diagnostic** when the workspace's Tamp version predates `--format=json` (TAM-139, shipped in 1.9.0). Surfaces the actionable update hint inline.
-- **Marketplace icon, gallery banner, and listing copy.** (TAM-150)
-- **CI + Release workflows.** Tag-driven `vsce publish` gated on CI being green on the same commit; releases ship the `.vsix` as a GitHub-release asset with auto-generated notes.
+- **Brand icon, gallery banner, and Marketplace-shaped listing copy** in the manifest, ready for a future `vsce publish`. (TAM-150)
+- **CI + Release workflows.** Every PR / `main` push lints, type-checks, builds, and packages the `.vsix` as a workflow artifact. Tag-driven releases wait for CI green on the same commit and attach the `.vsix` to an auto-noted GitHub release. **Install path is sideload-from-release** via `code --install-extension tamp-vscode.vsix` — Marketplace publish is deferred until more real-workspace soak time.
 
 ### Requires
 

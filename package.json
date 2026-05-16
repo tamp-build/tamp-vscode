@@ -147,8 +147,7 @@
     "watch": "npm run build -- --sourcemap --watch",
     "lint": "eslint src --ext ts",
     "typecheck": "tsc --noEmit",
-    "package": "vsce package --no-dependencies -o tamp-vscode.vsix",
-    "publish": "vsce publish --no-dependencies"
+    "package": "vsce package --no-dependencies -o tamp-vscode.vsix"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
