@@ -3,6 +3,7 @@
 src/**
 tsconfig.json
 .eslintrc*
+eslint.config.mjs
 *.map
 **/*.ts
 node_modules/**
