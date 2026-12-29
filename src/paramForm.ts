@@ -4,12 +4,17 @@ import type { ParameterEntry } from "./tampCli";
 /** Map of parameter-name → user-supplied value. */
 export type ParameterValues = Map<string, string>;
 
-const LAST_VALUES_MEMENTO_KEY = "tamp.paramForm.lastValues";
+// 0.1.0 stored every answer under "tamp.paramForm.lastValues", untouched defaults included. Those are not
+// read back: a default that has changed since (a version, a date) would be sent as if the user had typed it.
+const LAST_VALUES_MEMENTO_KEY = "tamp.paramForm.changedValues";
 
 /**
  * Sequentially prompt the user for a value for each parameter in
  * `parameters`. Skipping a prompt (Esc) cancels the whole flow and
- * returns null. Last-used values per-workspace are loaded as the
+ * returns null. Only the values that differ from the catalog default
+ * are returned; an empty answer means "use the default". `[Secret]`
+ * members are not in the catalog, so the form never asks for one.
+ * Last-used values per-workspace are loaded as the
  * pre-filled default; the captured map is written back on a
  * successful submit so the next invocation starts where the previous
  * one ended.
@@ -37,12 +42,12 @@ export async function promptForParameters(
     for (let i = 0; i < parameters.length; i++) {
         const p = parameters[i];
         const lastVal = previous[p.name];
-        const initialValue = lastVal ?? p.default ?? "";
+        const initialValue = lastVal ?? defaultOf(p);
         const stepLabel = `(${i + 1}/${parameters.length})`;
 
         const value = await promptOne(p, initialValue, targetName, stepLabel);
         if (value === null) return null; // user cancelled
-        if (value !== "") captured.set(p.name, value);
+        if (value !== "" && value !== defaultOf(p)) captured.set(p.name, value);
     }
 
     // Persist what the user just submitted so the next pass pre-fills it.
@@ -89,21 +94,51 @@ async function promptOne(
     })) ?? null;
 }
 
+/** The catalog default as the form shows it. .NET prints a bool as `True` / `False`; the quick-pick says `true` / `false`. */
+function defaultOf(p: ParameterEntry): string {
+    const value = p.default ?? "";
+    return looksBoolean(p) ? value.toLowerCase() : value;
+}
+
 function looksBoolean(p: ParameterEntry): boolean {
     const t = p.type.toLowerCase();
     return t === "boolean" || t === "bool" || t === "system.boolean";
 }
 
 /**
- * Render parameter overrides as `--<name> <value>` flags for the Tamp
- * CLI. Values containing whitespace are passed as a single
- * already-shell-quoted token (the Task API spawns through a shell, so
- * the surrounding double-quotes survive verbatim).
+ * The CLI key of a `[Parameter]` member: `OutputDirectory` → `output-directory`.
+ *
+ * The catalog has the C# member name only, and the CLI binds nothing but
+ * the kebab-case key, so this is a port of `ParameterBinder.ToKebabCase`
+ * in Tamp.Core 1.21.2. Later versions write a capital after an underscore
+ * differently (`my_Value`), but still accept this spelling.
+ *
+ * A key set with `[Parameter(Name = "…")]` is not in the catalog either,
+ * so it cannot be known here.
+ */
+export function toKebabCase(memberName: string): string {
+    const isUpper = (c: string | undefined) => c !== undefined && /\p{Lu}/u.test(c);
+    const isLower = (c: string | undefined) => c !== undefined && /\p{Ll}/u.test(c);
+    let key = "";
+    for (let i = 0; i < memberName.length; i++) {
+        const c = memberName[i];
+        if (i > 0 && isUpper(c) && (isLower(memberName[i - 1]) || isLower(memberName[i + 1]))) key += "-";
+        key += isUpper(c) ? c.toLowerCase() : c;
+    }
+    return key;
+}
+
+/**
+ * Render parameter overrides as `--<key>=<value>` arguments for the Tamp
+ * CLI, one per parameter. The `=` form is needed for a value that itself
+ * starts with `--`: as an argument of its own the CLI takes it for the
+ * next flag. The values are not quoted; the task passes them to the
+ * process without a shell (see `createTargetTask`).
  */
 export function paramsToArgs(values: ParameterValues): string[] {
     const args: string[] = [];
     for (const [name, value] of values) {
-        args.push(`--${name}`, value);
+        args.push(`--${toKebabCase(name)}=${value}`);
     }
     return args;
 }

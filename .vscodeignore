@@ -1,6 +1,8 @@
 .vscode/**
 .github/**
 src/**
+test/**
+out/**
 tsconfig.json
 .eslintrc*
 eslint.config.mjs

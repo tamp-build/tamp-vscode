@@ -35,6 +35,11 @@ export class TampTargetsProvider implements vscode.TreeDataProvider<TargetNode> 
         return this._tampRoot;
     }
 
+    /** The targets in the tree, in tree order. Empty until a catalog has loaded, and when it failed to load. */
+    get targets(): TargetEntry[] {
+        return this._nodes.flatMap(n => n.target ?? []);
+    }
+
     /** Re-runs target discovery and fires a tree refresh. */
     async refresh(): Promise<void> {
         this._onDidChangeStatus.fire({ kind: "loading" });

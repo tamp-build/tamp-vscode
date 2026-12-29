@@ -5,6 +5,48 @@ import type { RunHistory } from "./runHistory";
 export type RunMode = "run" | "dry-run";
 
 /**
+ * The task that runs `dotnet tamp <Target>`. It starts `dotnet` as a
+ * process, not in a shell: a shell would split, expand or execute a
+ * value such as `https://host/?a=1&b=2`, `$HOME` or `1.0;whoami`, and
+ * each shell (cmd, PowerShell, bash) needs its own quoting.
+ *
+ * VS Code still replaces its own `${…}` variables (`${workspaceFolder}`,
+ * `${env:NAME}`) in the arguments of any task, and has no escape for them.
+ */
+export function createTargetTask(
+    tampRoot: string,
+    targetName: string,
+    mode: RunMode,
+    paramArgs: string[] = [],
+): vscode.Task {
+    const args = ["tamp", targetName];
+    if (mode === "dry-run") args.push("--dry-run");
+    args.push(...paramArgs);
+
+    const taskLabel = mode === "dry-run"
+        ? `Tamp: ${targetName} (dry-run)`
+        : `Tamp: ${targetName}`;
+
+    const task = new vscode.Task(
+        { type: "tamp", target: targetName, mode },
+        vscode.TaskScope.Workspace,
+        taskLabel,
+        "tamp",
+        new vscode.ProcessExecution("dotnet", args, { cwd: tampRoot }),
+    );
+    task.presentationOptions = {
+        echo: true,
+        reveal: vscode.TaskRevealKind.Always,
+        focus: false,
+        panel: vscode.TaskPanelKind.Dedicated,
+        showReuseMessage: false,
+        clear: true,
+    };
+    task.problemMatchers = [];
+    return task;
+}
+
+/**
  * Spawn `dotnet tamp <Target>` (optionally with `--dry-run`) via the
  * VS Code Task API. Output streams to the integrated terminal;
  * per-target run state on the tree provider transitions idle →
@@ -29,30 +71,7 @@ export async function invokeTarget(
         return;
     }
 
-    const args = ["tamp", targetName];
-    if (mode === "dry-run") args.push("--dry-run");
-    if (paramArgs && paramArgs.length > 0) args.push(...paramArgs);
-
-    const taskLabel = mode === "dry-run"
-        ? `Tamp: ${targetName} (dry-run)`
-        : `Tamp: ${targetName}`;
-
-    const task = new vscode.Task(
-        { type: "tamp", target: targetName, mode },
-        vscode.TaskScope.Workspace,
-        taskLabel,
-        "tamp",
-        new vscode.ShellExecution("dotnet", args, { cwd: tampRoot }),
-    );
-    task.presentationOptions = {
-        echo: true,
-        reveal: vscode.TaskRevealKind.Always,
-        focus: false,
-        panel: vscode.TaskPanelKind.Dedicated,
-        showReuseMessage: false,
-        clear: true,
-    };
-    task.problemMatchers = [];
+    const task = createTargetTask(tampRoot, targetName, mode, paramArgs);
 
     // Only the actual-execute path moves the tree icon. dry-run is
     // read-only and shouldn't paint the target green/red.
@@ -84,10 +103,11 @@ export async function invokeTarget(
  * Resolve the target name from a polymorphic command argument. Tree-view
  * invocations pass a node with a `targetName` field; CodeLens invocations
  * pass the bare string. Command palette invocations pass nothing — in
- * that case we prompt the user with a quick-pick.
+ * that case we prompt the user with a quick-pick of the targets in the
+ * tree, the default target first.
  */
 export async function resolveTargetName(
-    _provider: TampTargetsProvider,
+    provider: TampTargetsProvider,
     arg: unknown,
     verb: string,
 ): Promise<string | null> {
@@ -103,10 +123,18 @@ export async function resolveTargetName(
     }
 
     // Bare command-palette invocation — prompt the user.
-    const picked = await vscode.window.showInputBox({
-        prompt: `Tamp: target to ${verb}`,
-        placeHolder: "e.g. Compile",
-        validateInput: v => (v?.trim() ? null : "target name is required"),
-    });
-    return picked?.trim() || null;
+    const targets = provider.targets;
+    if (targets.length === 0) {
+        await vscode.window.showWarningMessage(
+            `Tamp: no targets to ${verb} — the catalog is still loading or did not load. Check the Tamp output channel.`,
+        );
+        return null;
+    }
+    const picked = await vscode.window.showQuickPick(
+        [...targets]
+            .sort((a, b) => Number(b.is_default) - Number(a.is_default))
+            .map(t => ({ label: t.name, description: t.is_default ? "default" : undefined, detail: t.description })),
+        { placeHolder: `Tamp: target to ${verb}`, matchOnDetail: true },
+    );
+    return picked?.label ?? null;
 }

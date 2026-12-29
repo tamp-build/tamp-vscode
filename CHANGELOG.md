@@ -7,6 +7,21 @@ versions follow [SemVer](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
+`Run Target with Parameters…` did not work for any normally named parameter in 0.1.0. Nothing has to be changed after the update; the form starts from the defaults once, because the answers that 0.1.0 remembered are not used.
+
+### Fixed
+
+- **`Run Target with Parameters…` sets the parameters** (#6). It passed the C# member name (`--Configuration Release`), and Tamp binds only the kebab-case key. With Tamp.Core 1.15.1 and later the run stopped with `Unknown argument: --Configuration`; with 1.9.0 to 1.15.0 the value was ignored and the target ran with its defaults. It now passes `--configuration=Release`, by the rule Tamp itself uses.
+  - Only values that differ from the default are passed, so pressing Enter through the form is the same as `Run Target`. In 0.1.0 it passed every default back, `System.String[]` for an array among them.
+  - A parameter with a key of its own, `[Parameter(Name = "custom-key")]`, still cannot be set from the form: Tamp's target catalog does not contain that key. With Tamp.Core 1.15.1 and later the run stops with `Unknown argument`; run such a target from a terminal.
+- **Values and target names reach Tamp as they were typed** (#8). They went through the shell of the integrated terminal, which split, expanded or executed part of them: a URL with `&` in it failed, `$HOME` was expanded, and in bash `1.2.3;whoami` ran `whoami`. `dotnet` is now started without a shell. VS Code's own variables, such as `${workspaceFolder}` and `${env:NAME}`, are still replaced in a value, as they are in every VS Code task.
+
+### Changed
+
+- **Run, Dry Run, View Plan and Run with Parameters from the command palette offer the targets of the workspace**, the default target first, instead of a text field (#8).
+
 ## [0.1.0] - 2026-05-15
 
 First public release. Covers the full TAM-138 epic (TAM-141 through TAM-150).
