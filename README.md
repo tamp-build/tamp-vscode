@@ -16,7 +16,7 @@
 - **Status-bar mirror** of catalog state (`Tamp: N targets`, `loading…`, red `error` when something's off).
 - **Hover popups** on target names and wrapper namespaces (`DotNet`, `Yarn`, `Docker`, …) with deps, capability tags, command links, and deep links to the matching Tamp wiki page.
 - **Run history** persisted per workspace under `.vscode/tamp-history.json` (with a one-shot prompt to add it to `.gitignore`). Re-run any past invocation from a quick-pick.
-- **Run with Parameters…** — walk through every `[Parameter]` field via QuickPick / InputBox. Last-submitted values per-target are remembered.
+- **Run with Parameters…** — walk through every `[Parameter]` field via QuickPick / InputBox. Values that differ from the default are passed as `--<kebab-case-name>=<value>` and remembered per target. See [Parameters](#parameters).
 
 ## Install
 
@@ -65,11 +65,20 @@ If the workspace's Tamp version is older, the tree shows a single diagnostic nod
 | `Tamp: Show Run History` | — | Quick-pick over the persisted history; selection re-runs that invocation. |
 | `Tamp: Show Output Channel` | — | Surface the **Tamp** diagnostic channel. |
 
+## Parameters
+
+`Tamp: Run Target with Parameters…` asks for each `[Parameter]` of the build class. An empty answer, or one equal to the default, is not passed.
+
+- `dotnet` is started without a shell, so quotes, `&`, `;`, `$HOME` or `%PATH%` in a value need no escaping. VS Code replaces its own variables (`${workspaceFolder}`, `${env:NAME}`) in a value, as in every task, and has no way to escape them.
+- A parameter with its own key, `[Parameter(Name = "custom-key")]`, cannot be set from the form, because Tamp's target catalog does not contain the key. Run the target from a terminal: `dotnet tamp <Target> --custom-key <value>`.
+- `[Secret]` members are not in the form. Set the environment variable of the secret before you start VS Code, or let Tamp read it from the credential store of the system.
+
 ## Local development
 
 ```bash
 npm install
 npm run build         # esbuild → dist/extension.js
+npm test              # unit tests, without VS Code; `npm run typecheck` runs them too
 ```
 
 To iterate, open this folder in VS Code and **F5** (or `fn+F5` on Apple keyboards if function keys default to system actions). A second VS Code window opens with the extension auto-loaded (the Extension Development Host).

@@ -2,7 +2,7 @@
   "name": "tamp-vscode",
   "displayName": "Tamp",
   "description": "Discover, inspect, and run targets from your Tamp build script directly from the VS Code activity bar.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "tamp-build",
   "license": "MIT",
   "repository": {
@@ -145,8 +145,11 @@
     "vscode:prepublish": "npm run build",
     "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --platform=node --target=node18 --external:vscode --format=cjs",
     "watch": "npm run build -- --sourcemap --watch",
-    "lint": "eslint src",
+    "lint": "eslint src test",
     "typecheck": "tsc --noEmit",
+    "posttypecheck": "npm test",
+    "pretest": "esbuild \"test/*.test.ts\" --bundle --outdir=out/test --platform=node --target=node18 --alias:vscode=./test/vscodeStub.ts --format=cjs",
+    "test": "node --test \"out/test/*.test.js\"",
     "package": "vsce package --no-dependencies -o tamp-vscode.vsix"
   },
   "devDependencies": {
